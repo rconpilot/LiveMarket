@@ -31,16 +31,24 @@ import org.bukkit.OfflinePlayer;
  * %livemarket_top_1_price%    its current price
  * %livemarket_top_1_change%   its day change
  * %livemarket_count%          number of tradable items
+ * %livemarket_trades%         the player's recorded trades
+ * %livemarket_trades_wheat%   the player's recorded trades of one item
+ * %livemarket_spent%          the player's lifetime buy spend
+ * %livemarket_earned%         the player's lifetime sell earnings
+ * %livemarket_trades_total%   recorded trades, all players
+ * %livemarket_volume_total%   units traded today, all items
  * </pre>
  */
 public final class Placeholders extends PlaceholderExpansion {
 
     private final LiveMarket plugin;
     private final PriceEngine engine;
+    private final Storage store;
 
-    public Placeholders(LiveMarket plugin, PriceEngine engine) {
+    public Placeholders(LiveMarket plugin, PriceEngine engine, Storage store) {
         this.plugin = plugin;
         this.engine = engine;
+        this.store = store;
     }
 
     @Override
@@ -78,15 +86,74 @@ public final class Placeholders extends PlaceholderExpansion {
         out.add("%livemarket_top_<n>_price%");
         out.add("%livemarket_top_<n>_change%");
         out.add("%livemarket_count%");
+        out.add("%livemarket_trades%");
+        out.add("%livemarket_trades_<item>%");
+        out.add("%livemarket_spent%");
+        out.add("%livemarket_earned%");
+        out.add("%livemarket_trades_total%");
+        out.add("%livemarket_volume_total%");
         return out;
     }
 
     @Override
     public String onRequest(OfflinePlayer player, String params) {
         String lower = params.toLowerCase(Locale.ROOT);
+        engine.rollDay(); // daily numbers must never wait for a decay tick
 
         if (lower.equals("count")) {
             return String.valueOf(engine.defs().size());
+        }
+
+        if (lower.equals("trades_total")) {
+            long total = 0;
+            for (List<Storage.TradeRecord> trades : store.allTrades().values()) {
+                total += trades.size();
+            }
+            return String.valueOf(total);
+        }
+
+        if (lower.equals("volume_total")) {
+            long total = 0;
+            for (PriceEngine.ItemDef def : engine.defs().values()) {
+                PriceEngine.ItemState state = engine.state(def.material);
+                if (state != null) {
+                    total += state.dailyVolume;
+                }
+            }
+            return String.valueOf(total);
+        }
+
+        // Player-scoped trade placeholders need a player; without one
+        // they stay unresolved, like unknown items do.
+        if (lower.equals("trades") || lower.equals("spent") || lower.equals("earned")) {
+            if (player == null) {
+                return null;
+            }
+            List<Storage.TradeRecord> trades = store.tradesOf(player.getUniqueId());
+            switch (lower) {
+                case "trades":
+                    return String.valueOf(trades.size());
+                case "spent": {
+                    double sum = 0;
+                    for (Storage.TradeRecord record : trades) {
+                        if (record.buy()) {
+                            sum += record.total();
+                        }
+                    }
+                    return money(sum);
+                }
+                case "earned": {
+                    double sum = 0;
+                    for (Storage.TradeRecord record : trades) {
+                        if (!record.buy()) {
+                            sum += record.total();
+                        }
+                    }
+                    return money(sum);
+                }
+                default:
+                    return null;
+            }
         }
 
         if (lower.startsWith("top_")) {
@@ -146,6 +213,18 @@ public final class Placeholders extends PlaceholderExpansion {
                 return trend(material);
             case "volume":
                 return state != null ? String.valueOf(state.dailyVolume) : "0";
+            case "trades": {
+                if (player == null) {
+                    return null;
+                }
+                long count = 0;
+                for (Storage.TradeRecord record : store.tradesOf(player.getUniqueId())) {
+                    if (record.material() == material) {
+                        count++;
+                    }
+                }
+                return String.valueOf(count);
+            }
             default:
                 return null;
         }

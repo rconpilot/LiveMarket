@@ -124,6 +124,10 @@ public final class YamlStore extends AbstractStore {
                 }
             }
         }
+        // Prices, day-starts and volumes are in — if the stored day is
+        // not today, roll over now so yesterday's volume is never
+        // reported as today's.
+        engine.rollDay();
         var alertsSection = data.getConfigurationSection("alerts");
         if (alertsSection != null) {
             for (String uuidKey : alertsSection.getKeys(false)) {

@@ -171,6 +171,10 @@ public final class MySqlStore extends AbstractStore {
                     }
                 }
             }
+            // Prices, day-starts and volumes are in — if the stored day
+            // is not today, roll over now so yesterday's volume is
+            // never reported as today's.
+            engine.rollDay();
             try (Statement stmt = connection.createStatement();
                  ResultSet rs = stmt.executeQuery(
                          "SELECT `player_uuid`, `material`, `above`, `target`"

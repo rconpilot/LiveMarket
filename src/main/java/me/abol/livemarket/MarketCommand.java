@@ -53,6 +53,7 @@ public final class MarketCommand implements CommandExecutor, TabCompleter {
             case "sellall" -> sellAll(sender);
             case "price" -> price(sender, args);
             case "top" -> top(sender);
+            case "stats" -> stats(sender);
             case "history" -> history(sender, args);
             case "alert" -> alert(sender, args);
             case "alerts" -> alerts(sender);
@@ -186,62 +187,164 @@ public final class MarketCommand implements CommandExecutor, TabCompleter {
 
     private void history(CommandSender sender, String[] args) {
         Msg msg = plugin.msg();
-        if (!(sender instanceof Player player)) {
-            msg.send(sender, "player-only");
-            return;
-        }
-        if (!player.hasPermission("livemarket.use")) {
+        if (!sender.hasPermission("livemarket.use")) {
             msg.send(sender, "no-permission");
             return;
         }
-        // /market history [item] [page] — the item and the page may come in
-        // either order; a bare number is a page, anything else is an item.
+        // /market history [item] [page] — your own trades (players only).
+        // /market history <player> [item] [page] — someone else's trades
+        // (admins, console included). The item and the page may come in
+        // either order; a bare number is a page, a tradable name is an
+        // item, and anything else is a player name.
         Material filter = null;
         int page = 1;
+        String targetName = null;
         for (int i = 1; i < args.length; i++) {
             try {
                 page = Integer.parseInt(args[i]);
                 continue;
             } catch (NumberFormatException ignored) {
-                // Not a page number — treat it as an item name.
+                // Not a page number — an item or a player name.
             }
             Material material = Material.matchMaterial(args[i].toUpperCase(Locale.ROOT));
-            if (material == null || engine.def(material) == null) {
+            if (material != null && engine.def(material) != null) {
+                filter = material;
+            } else if (material != null) {
+                // A real item, just not traded here — say so, as before.
                 msg.send(sender, "unknown-item", "item", args[i]);
                 return;
+            } else if (targetName == null) {
+                targetName = args[i];
+            } else {
+                msg.send(sender, "history-usage");
+                return;
             }
-            filter = material;
+        }
+        java.util.UUID targetId;
+        String targetLabel = null;
+        if (targetName == null) {
+            if (!(sender instanceof Player player)) {
+                msg.send(sender, "player-only");
+                return;
+            }
+            targetId = player.getUniqueId();
+        } else {
+            if (!sender.hasPermission("livemarket.admin")) {
+                msg.send(sender, "no-permission");
+                return;
+            }
+            org.bukkit.OfflinePlayer target = resolvePlayer(targetName);
+            if (target == null) {
+                msg.send(sender, "unknown-player", "player", targetName);
+                return;
+            }
+            targetId = target.getUniqueId();
+            targetLabel = target.getName() != null ? target.getName() : targetName;
         }
         List<Storage.TradeRecord> shown = new ArrayList<>();
-        for (Storage.TradeRecord record : store.tradesOf(player.getUniqueId())) {
+        for (Storage.TradeRecord record : store.tradesOf(targetId)) {
             if (filter == null || record.material() == filter) {
                 shown.add(record);
             }
         }
         if (shown.isEmpty()) {
-            msg.send(player, "history-empty");
+            if (targetLabel == null) {
+                msg.send(sender, "history-empty");
+            } else {
+                msg.send(sender, "history-empty-other", "player", targetLabel);
+            }
             return;
         }
         int pageSize = 8;
         int pages = (shown.size() + pageSize - 1) / pageSize;
         if (page < 1 || page > pages) {
-            msg.send(player, "history-usage");
+            msg.send(sender, "history-usage");
             return;
         }
-        msg.send(player, "history-header",
-                "page", String.valueOf(page), "pages", String.valueOf(pages));
+        if (targetLabel == null) {
+            msg.send(sender, "history-header",
+                    "page", String.valueOf(page), "pages", String.valueOf(pages));
+        } else {
+            msg.send(sender, "history-header-other",
+                    "player", targetLabel,
+                    "page", String.valueOf(page), "pages", String.valueOf(pages));
+        }
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
         for (int i = (page - 1) * pageSize; i < Math.min(shown.size(), page * pageSize); i++) {
             Storage.TradeRecord record = shown.get(i);
             String time = Instant.ofEpochMilli(record.time())
                     .atZone(ZoneId.systemDefault()).format(fmt);
-            msg.send(player, "history-line",
+            msg.send(sender, "history-line",
                     "time", time,
                     "side", record.buy() ? "<green>BOUGHT</green>" : "<gold>SOLD</gold>",
                     "amount", String.valueOf(record.amount()),
                     "item", MarketGui.pretty(record.material()),
                     "unit", Msg.money(record.unit()),
                     "total", Msg.money(record.total()));
+        }
+    }
+
+    /**
+     * Find a player by name for the admin history view: online players
+     * first, then offline players who actually have recorded trades.
+     * Unknown names return null — Bukkit's name-based offline lookup
+     * would happily invent a profile for any string.
+     */
+    private org.bukkit.OfflinePlayer resolvePlayer(String name) {
+        Player online = plugin.getServer().getPlayerExact(name);
+        if (online != null) {
+            return online;
+        }
+        for (java.util.UUID id : store.allTrades().keySet()) {
+            org.bukkit.OfflinePlayer candidate = plugin.getServer().getOfflinePlayer(id);
+            if (candidate.getName() != null && candidate.getName().equalsIgnoreCase(name)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private void stats(CommandSender sender) {
+        Msg msg = plugin.msg();
+        if (!sender.hasPermission("livemarket.use")) {
+            msg.send(sender, "no-permission");
+            return;
+        }
+        long totalTrades = 0;
+        for (List<Storage.TradeRecord> trades : store.allTrades().values()) {
+            totalTrades += trades.size();
+        }
+        engine.rollDay(); // daily numbers must never wait for a decay tick
+        long volumeToday = 0;
+        Material busiest = null;
+        long busiestVolume = 0;
+        for (PriceEngine.ItemDef def : engine.defs().values()) {
+            PriceEngine.ItemState state = engine.state(def.material);
+            if (state == null) {
+                continue;
+            }
+            volumeToday += state.dailyVolume;
+            if (state.dailyVolume > busiestVolume) {
+                busiestVolume = state.dailyVolume;
+                busiest = def.material;
+            }
+        }
+        msg.send(sender, "stats-header");
+        msg.send(sender, "stats-trades", "count", String.valueOf(totalTrades));
+        msg.send(sender, "stats-volume", "volume", String.valueOf(volumeToday));
+        if (busiest == null) {
+            msg.send(sender, "stats-quiet");
+            return;
+        }
+        msg.send(sender, "stats-busiest",
+                "item", MarketGui.pretty(busiest), "volume", String.valueOf(busiestVolume));
+        List<Material> movers = engine.topMovers(1);
+        if (!movers.isEmpty()) {
+            Material mover = movers.get(0);
+            msg.send(sender, "stats-mover",
+                    "item", MarketGui.pretty(mover),
+                    "change", String.format("%+.1f", engine.dayChange(mover)),
+                    "price", Msg.money(engine.price(mover)));
         }
     }
 
@@ -463,7 +566,7 @@ public final class MarketCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            for (String sub : List.of("buy", "sell", "sellall", "price", "top", "history",
+            for (String sub : List.of("buy", "sell", "sellall", "price", "top", "stats", "history",
                     "alert", "alerts", "pause", "resume", "reload", "setprice", "reset",
                     "debug", "help")) {
                 if (sub.startsWith(args[0].toLowerCase(Locale.ROOT))) {
@@ -480,6 +583,24 @@ public final class MarketCommand implements CommandExecutor, TabCompleter {
                 "history").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Material material : engine.defs().keySet()) {
                 if (material.name().toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))) {
+                    out.add(material.name());
+                }
+            }
+            // Admins can also complete a player name for the history view.
+            if (args[0].equalsIgnoreCase("history") && sender.hasPermission("livemarket.admin")) {
+                for (Player online : plugin.getServer().getOnlinePlayers()) {
+                    if (online.getName().toLowerCase(Locale.ROOT)
+                            .startsWith(args[1].toLowerCase(Locale.ROOT))) {
+                        out.add(online.getName());
+                    }
+                }
+            }
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("history")
+                && sender.hasPermission("livemarket.admin")
+                && plugin.getServer().getPlayerExact(args[1]) != null) {
+            // /market history <player> <item> — complete the item filter.
+            for (Material material : engine.defs().keySet()) {
+                if (material.name().toLowerCase(Locale.ROOT).startsWith(args[2].toLowerCase(Locale.ROOT))) {
                     out.add(material.name());
                 }
             }

@@ -313,6 +313,18 @@ public final class PriceEngine {
         this.currentDay = day != null ? day : LocalDate.now().toString();
     }
 
+    /**
+     * Roll the market day over if the calendar day changed: daily
+     * volumes reset and day-start prices re-anchor. The storage
+     * backends call this right after restoring state, so a server
+     * restarted on a new day never reports yesterday's volume as
+     * today's; read paths that show daily numbers call it too, so
+     * midnight never waits for the next decay tick.
+     */
+    public void rollDay() {
+        rollDayIfNeeded();
+    }
+
     public Map<Material, ItemState> allStates() {
         return states;
     }

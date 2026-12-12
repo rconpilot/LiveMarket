@@ -72,7 +72,7 @@ public final class LiveMarket extends JavaPlugin {
         // PlaceholderAPI is optional: when it is present, expose the live
         // market as %livemarket_...% placeholders (scoreboards, chat, signs).
         if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
-            boolean registered = new Placeholders(this, engine).register();
+            boolean registered = new Placeholders(this, engine, store).register();
             getLogger().info(registered
                     ? "PlaceholderAPI expansion registered (%livemarket_...%)."
                     : "PlaceholderAPI expansion failed to register.");
