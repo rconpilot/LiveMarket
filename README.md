@@ -35,7 +35,9 @@ All player-facing text is modern [MiniMessage](https://docs.advntr.dev/minimessa
 | `/market sellall` | `livemarket.sell` | Sell everything tradable in your inventory |
 | `/market price [item]` | `livemarket.use` | Price of one item, or the whole list |
 | `/market top` | `livemarket.use` | Biggest price movers today |
+| `/market stats` | `livemarket.use` | Market overview: recorded trades, today's volume, busiest item, biggest mover |
 | `/market history [item] [page]` | `livemarket.use` | Your past trades, newest first (8 per page) |
+| `/market history <player> [item] [page]` | `livemarket.admin` | Another player's past trades (also works from console) |
 | `/market alert <item> <above\|below> <price>` | `livemarket.use` | Get a chat message when the price crosses your target (fires once, then clears) |
 | `/market alert <item> remove` / `/market alerts` | `livemarket.use` | Remove / list your alerts |
 | `/market pause` / `/market resume` | `livemarket.admin` | Stop / allow all trading (prices, browsing and alerts keep working while paused) |
@@ -62,7 +64,7 @@ move = max-move × n / (n + pressure-k)
 - Sales pay `price × (1 − tax-rate)`; the default fee is 5%.
 - Once an item's total traded volume for the day passes `daily-volume-guard` (default 10,000 units), further price impact is multiplied by `impact-beyond-guard` (default 0.25) until midnight.
 
-Trades execute at the price shown before the trade; the impact lands right after. Prices, history, daily volumes and alerts persist across restarts, and saves happen off the main thread. Your own trades are recorded too — `/market history` shows them, newest first, optionally filtered by item (`/market history WHEAT`) and paged (`/market history 2`); the last `settings.trade-history-entries` trades per player are kept (default 100). By default they live in `plugins/LiveMarket/data.yml` (crash-safe: each snapshot is written to a temp file and moved into place atomically, the previous file is kept as `data.yml.bak`, and if `data.yml` is ever unreadable the plugin restores from that backup instead of wiping the market).
+Trades execute at the price shown before the trade; the impact lands right after. Prices, history, daily volumes and alerts persist across restarts, and saves happen off the main thread. Your own trades are recorded too — `/market history` shows them, newest first, optionally filtered by item (`/market history WHEAT`) and paged (`/market history 2`); admins can read any player's history the same way (`/market history <player>`), and `/market stats` sums the whole market up. The last `settings.trade-history-entries` trades per player are kept (default 100). By default they live in `plugins/LiveMarket/data.yml` (crash-safe: each snapshot is written to a temp file and moved into place atomically, the previous file is kept as `data.yml.bak`, and if `data.yml` is ever unreadable the plugin restores from that backup instead of wiping the market).
 
 ## MySQL storage (optional)
 
@@ -112,6 +114,13 @@ If [PlaceholderAPI](https://github.com/PlaceholderAPI/PlaceholderAPI) is install
 | `%livemarket_top_<n>_item%` | Biggest mover today (name), e.g. `%livemarket_top_1_item%` |
 | `%livemarket_top_<n>_price%` / `%livemarket_top_<n>_change%` | That item's price / day change |
 | `%livemarket_count%` | Number of tradable items |
+| `%livemarket_trades%` | The player's recorded trades |
+| `%livemarket_trades_<item>%` | The player's recorded trades of one item |
+| `%livemarket_spent%` / `%livemarket_earned%` | The player's lifetime buy spend / sell earnings |
+| `%livemarket_trades_total%` | Recorded trades across all players |
+| `%livemarket_volume_total%` | Units traded today, all items |
+
+Player-scoped placeholders (`trades`, `spent`, `earned`) read the recorded trade history, so they follow the same per-player cap as `/market history`.
 
 PlaceholderAPI is an optional dependency: without it the plugin runs exactly the same, just without the placeholders.
 
@@ -123,7 +132,7 @@ Requires JDK 21 and Maven 3.9+:
 mvn package
 ```
 
-The plugin jar lands in `target/LiveMarket-0.6.0.jar`. (The project uses Maven like its sibling plugins MusicBot and ModelFramework.) The MySQL driver is shaded into the jar by the Maven Shade plugin, so the built jar is self-contained.
+The plugin jar lands in `target/LiveMarket-0.7.0.jar`. (The project uses Maven like its sibling plugins MusicBot and ModelFramework.) The MySQL driver is shaded into the jar by the Maven Shade plugin, so the built jar is self-contained.
 
 ## Roadmap
 
@@ -131,7 +140,7 @@ The plugin jar lands in `target/LiveMarket-0.6.0.jar`. (The project uses Maven l
 
 ## Status
 
-**v0.6.0** — Player trade history: every successful trade is recorded, and `/market history [item] [page]` lists your own trades newest first (8 per page, capped at `settings.trade-history-entries` per player, default 100). History persists in both backends — `trade-history` in `data.yml`, and the `lm_trades` table on MySQL (included in the one-time migration from `data.yml`).
+**v0.7.0** — Trade stats & admin history: `/market stats` gives a market overview (recorded trades, today's volume, busiest item, biggest mover), admins can read any player's trade history with `/market history <player> [item] [page]` (console included), and PlaceholderAPI gained player trade placeholders (`trades`, `trades_<item>`, `spent`, `earned`) plus server totals (`trades_total`, `volume_total`). No storage changes — existing `data.yml` and MySQL markets carry over untouched.
 
 ## License
 

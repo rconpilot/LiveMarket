@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.7.0 — 2026-12-12
+
+Trade stats & admin history.
+
+- **`/market stats`.** A market overview for everyone: total recorded
+  trades across all players, units traded today, the busiest item
+  today, and the biggest mover today. On a day with no trades yet it
+  says so instead of inventing a leader.
+- **Admin history view.** `/market history <player> [item] [page]`
+  (`livemarket.admin`, console included) reads another player's trade
+  history with the same paging and item filter as the own-history
+  view. Names resolve against online players and players with
+  recorded trades; an unknown name gets a clear error instead of an
+  empty history. A real item that isn't traded here still answers
+  "not traded on this market", exactly as before.
+- **Trade placeholders.** PlaceholderAPI gained
+  `%livemarket_trades%`, `%livemarket_trades_<item>%`,
+  `%livemarket_spent%` and `%livemarket_earned%` (the viewing
+  player's recorded history), plus `%livemarket_trades_total%` and
+  `%livemarket_volume_total%` for server-wide scoreboards.
+- No storage changes: `data.yml` and MySQL markets from 0.6.0 carry
+  over untouched, and the new message keys merge into an existing
+  `messages.yml` on first start.
+- **Day rollover fix (found by testing).** A server restarted on a new
+  day kept reporting yesterday's daily volumes until the first decay
+  tick (up to a minute). The market day now rolls over as soon as
+  state is loaded, and daily-number reads (`/market stats`, volume
+  placeholders) roll it too — midnight never waits for a tick.
+
 ## 0.6.0 — 2026-11-28
 
 Player trade history.
