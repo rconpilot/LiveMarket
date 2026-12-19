@@ -22,7 +22,7 @@ All player-facing text is modern [MiniMessage](https://docs.advntr.dev/minimessa
 ## Installation
 
 1. You need a Paper 1.21.x server, Java 21, [Vault](https://www.spigotmc.org/resources/vault.34315/), and any economy plugin that provides a Vault economy (EssentialsX works).
-2. Drop `LiveMarket-0.6.0.jar` into `plugins/` and start the server. If Vault or an economy provider is missing, LiveMarket logs a clear error and disables itself instead of running half-broken.
+2. Drop `LiveMarket-0.8.0.jar` into `plugins/` and start the server. If Vault or an economy provider is missing, LiveMarket logs a clear error and disables itself instead of running half-broken.
 3. Edit `plugins/LiveMarket/config.yml` (items, prices, formula constants) and `messages.yml` (every player-facing string), then run `/market reload`.
 
 ## Commands & permissions
@@ -36,6 +36,8 @@ All player-facing text is modern [MiniMessage](https://docs.advntr.dev/minimessa
 | `/market price [item]` | `livemarket.use` | Price of one item, or the whole list |
 | `/market top` | `livemarket.use` | Biggest price movers today |
 | `/market stats` | `livemarket.use` | Market overview: recorded trades, today's volume, busiest item, biggest mover |
+| `/market stats <player>` | `livemarket.use` | One player's recorded totals: trades, units, spent/earned/net, most-traded item (another player needs `livemarket.admin`) |
+| `/market leaderboard [page]` | `livemarket.use` | Top traders by recorded trades, 10 per page |
 | `/market history [item] [page]` | `livemarket.use` | Your past trades, newest first (8 per page) |
 | `/market history <player> [item] [page]` | `livemarket.admin` | Another player's past trades (also works from console) |
 | `/market alert <item> <above\|below> <price>` | `livemarket.use` | Get a chat message when the price crosses your target (fires once, then clears) |
@@ -64,7 +66,7 @@ move = max-move × n / (n + pressure-k)
 - Sales pay `price × (1 − tax-rate)`; the default fee is 5%.
 - Once an item's total traded volume for the day passes `daily-volume-guard` (default 10,000 units), further price impact is multiplied by `impact-beyond-guard` (default 0.25) until midnight.
 
-Trades execute at the price shown before the trade; the impact lands right after. Prices, history, daily volumes and alerts persist across restarts, and saves happen off the main thread. Your own trades are recorded too — `/market history` shows them, newest first, optionally filtered by item (`/market history WHEAT`) and paged (`/market history 2`); admins can read any player's history the same way (`/market history <player>`), and `/market stats` sums the whole market up. The last `settings.trade-history-entries` trades per player are kept (default 100). By default they live in `plugins/LiveMarket/data.yml` (crash-safe: each snapshot is written to a temp file and moved into place atomically, the previous file is kept as `data.yml.bak`, and if `data.yml` is ever unreadable the plugin restores from that backup instead of wiping the market).
+Trades execute at the price shown before the trade; the impact lands right after. Prices, history, daily volumes and alerts persist across restarts, and saves happen off the main thread. Your own trades are recorded too — `/market history` shows them, newest first, optionally filtered by item (`/market history WHEAT`) and paged (`/market history 2`); admins can read any player's history the same way (`/market history <player>`), `/market stats` sums the whole market up, `/market stats <player>` sums one player up (trades, units, spent/earned/net, most-traded item — another player needs the admin permission), and `/market leaderboard` ranks the top traders. The last `settings.trade-history-entries` trades per player are kept (default 100). By default they live in `plugins/LiveMarket/data.yml` (crash-safe: each snapshot is written to a temp file and moved into place atomically, the previous file is kept as `data.yml.bak`, and if `data.yml` is ever unreadable the plugin restores from that backup instead of wiping the market).
 
 ## MySQL storage (optional)
 
@@ -119,8 +121,10 @@ If [PlaceholderAPI](https://github.com/PlaceholderAPI/PlaceholderAPI) is install
 | `%livemarket_spent%` / `%livemarket_earned%` | The player's lifetime buy spend / sell earnings |
 | `%livemarket_trades_total%` | Recorded trades across all players |
 | `%livemarket_volume_total%` | Units traded today, all items |
+| `%livemarket_leader_<n>_name%` | Trader at rank `<n>` on the leaderboard (name) |
+| `%livemarket_leader_<n>_trades%` / `%livemarket_leader_<n>_earned%` | That trader's recorded trades / sell earnings |
 
-Player-scoped placeholders (`trades`, `spent`, `earned`) read the recorded trade history, so they follow the same per-player cap as `/market history`.
+Player-scoped placeholders (`trades`, `spent`, `earned`) read the recorded trade history, so they follow the same per-player cap as `/market history`. The leaderboard placeholders share the `/market leaderboard` ranking; ranks past the end of the board are left unparsed.
 
 PlaceholderAPI is an optional dependency: without it the plugin runs exactly the same, just without the placeholders.
 
@@ -132,7 +136,7 @@ Requires JDK 21 and Maven 3.9+:
 mvn package
 ```
 
-The plugin jar lands in `target/LiveMarket-0.7.0.jar`. (The project uses Maven like its sibling plugins MusicBot and ModelFramework.) The MySQL driver is shaded into the jar by the Maven Shade plugin, so the built jar is self-contained.
+The plugin jar lands in `target/LiveMarket-0.8.0.jar`. (The project uses Maven like its sibling plugins MusicBot and ModelFramework.) The MySQL driver is shaded into the jar by the Maven Shade plugin, so the built jar is self-contained.
 
 ## Roadmap
 
@@ -140,7 +144,7 @@ The plugin jar lands in `target/LiveMarket-0.7.0.jar`. (The project uses Maven l
 
 ## Status
 
-**v0.7.0** — Trade stats & admin history: `/market stats` gives a market overview (recorded trades, today's volume, busiest item, biggest mover), admins can read any player's trade history with `/market history <player> [item] [page]` (console included), and PlaceholderAPI gained player trade placeholders (`trades`, `trades_<item>`, `spent`, `earned`) plus server totals (`trades_total`, `volume_total`). No storage changes — existing `data.yml` and MySQL markets carry over untouched.
+**v0.8.0** — Player stats & trader leaderboard: `/market stats <player>` shows one player's recorded totals (trades, units bought/sold, spent/earned/net, most-traded item, last trade — another player needs `livemarket.admin`), `/market leaderboard [page]` ranks traders by recorded trades, and PlaceholderAPI gained leaderboard placeholders (`leader_<n>_name`, `leader_<n>_trades`, `leader_<n>_earned`) computed by the same code as the command. No storage changes — existing `data.yml` and MySQL markets carry over untouched.
 
 ## License
 

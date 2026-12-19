@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.8.0 — 2026-12-19
+
+Player stats & trader leaderboard.
+
+- **Per-player stats.** `/market stats <player>` shows one player's
+  recorded totals: trades, units bought and sold, spent, earned, net
+  (earned − spent), most-traded item, and last trade time. Your own
+  stats need no extra permission; another player's follow the history
+  rule and need `livemarket.admin` (console included). Names resolve
+  against online players and players with recorded trades, exactly
+  like the admin history view. `/market stats` without a name keeps
+  the 0.7.0 market overview unchanged.
+- **Trader leaderboard.** `/market leaderboard [page]` ranks every
+  player with recorded trades by trade count (ties: higher earnings
+  first), 10 per page, with each trader's earnings. Public, like
+  `/market top`.
+- **Leaderboard placeholders.** PlaceholderAPI gained
+  `%livemarket_leader_<n>_name%`, `%livemarket_leader_<n>_trades%`
+  and `%livemarket_leader_<n>_earned%` — `<n>` is the 1-based rank;
+  ranks past the end of the board stay unparsed. The command and the
+  placeholders share one computation, so the numbers always agree.
+- All figures come from the recorded trade history (capped per player
+  by `settings.trade-history-entries`), the same basis the trade
+  placeholders already used — no storage changes: `data.yml` and
+  MySQL markets from 0.7.0 carry over untouched, and the new message
+  keys merge into an existing `messages.yml` on first start.
+
 ## 0.7.0 — 2026-12-12
 
 Trade stats & admin history.
