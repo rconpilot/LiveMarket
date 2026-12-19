@@ -53,7 +53,8 @@ public final class MarketCommand implements CommandExecutor, TabCompleter {
             case "sellall" -> sellAll(sender);
             case "price" -> price(sender, args);
             case "top" -> top(sender);
-            case "stats" -> stats(sender);
+            case "stats" -> stats(sender, args);
+            case "leaderboard" -> leaderboard(sender, args);
             case "history" -> history(sender, args);
             case "alert" -> alert(sender, args);
             case "alerts" -> alerts(sender);
@@ -304,10 +305,22 @@ public final class MarketCommand implements CommandExecutor, TabCompleter {
         return null;
     }
 
-    private void stats(CommandSender sender) {
+    private void stats(CommandSender sender, String[] args) {
         Msg msg = plugin.msg();
         if (!sender.hasPermission("livemarket.use")) {
             msg.send(sender, "no-permission");
+            return;
+        }
+        // /market stats — the market overview.
+        // /market stats <player> — one player's recorded totals. Your
+        // own stats need no extra permission; another player's follow
+        // the history rule and need livemarket.admin.
+        if (args.length > 1) {
+            if (args.length > 2) {
+                msg.send(sender, "stats-usage");
+                return;
+            }
+            playerStats(sender, args[1]);
             return;
         }
         long totalTrades = 0;
@@ -346,6 +359,99 @@ public final class MarketCommand implements CommandExecutor, TabCompleter {
                     "change", String.format("%+.1f", engine.dayChange(mover)),
                     "price", Msg.money(engine.price(mover)));
         }
+    }
+
+    /** One player's recorded totals, from {@code /market stats <player>}. */
+    private void playerStats(CommandSender sender, String targetName) {
+        Msg msg = plugin.msg();
+        org.bukkit.OfflinePlayer target = resolvePlayer(targetName);
+        if (target == null) {
+            // A name that matches the sender is still their own stats,
+            // even before their first trade is recorded.
+            if (sender instanceof Player player && player.getName().equalsIgnoreCase(targetName)) {
+                target = player;
+            } else {
+                msg.send(sender, "unknown-player", "player", targetName);
+                return;
+            }
+        }
+        boolean self = sender instanceof Player player
+                && player.getUniqueId().equals(target.getUniqueId());
+        if (!self && !sender.hasPermission("livemarket.admin")) {
+            msg.send(sender, "no-permission");
+            return;
+        }
+        String label = target.getName() != null ? target.getName() : targetName;
+        TradeStats.PlayerStats stats = TradeStats.of(target.getUniqueId(), store.tradesOf(target.getUniqueId()));
+        if (stats.trades() == 0) {
+            msg.send(sender, self ? "stats-player-empty" : "stats-player-empty-other", "player", label);
+            return;
+        }
+        msg.send(sender, "stats-player-header", "player", label);
+        msg.send(sender, "stats-player-trades", "count", String.valueOf(stats.trades()));
+        msg.send(sender, "stats-player-units",
+                "bought", String.valueOf(stats.boughtUnits()),
+                "sold", String.valueOf(stats.soldUnits()));
+        msg.send(sender, "stats-player-money",
+                "spent", Msg.money(stats.spent()),
+                "earned", Msg.money(stats.earned()),
+                "net", (stats.net() < 0 ? "-" : "+") + Msg.money(Math.abs(stats.net())));
+        msg.send(sender, "stats-player-favorite",
+                "item", MarketGui.pretty(stats.mostTraded()),
+                "units", String.valueOf(stats.mostTradedUnits()));
+        String last = Instant.ofEpochMilli(stats.lastTradeTime())
+                .atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        msg.send(sender, "stats-player-last", "time", last);
+    }
+
+    /** Trader leaderboard: most recorded trades first, 10 per page. */
+    private void leaderboard(CommandSender sender, String[] args) {
+        Msg msg = plugin.msg();
+        if (!sender.hasPermission("livemarket.use")) {
+            msg.send(sender, "no-permission");
+            return;
+        }
+        int page = 1;
+        if (args.length > 1) {
+            try {
+                page = Integer.parseInt(args[1]);
+            } catch (NumberFormatException e) {
+                msg.send(sender, "leaderboard-usage");
+                return;
+            }
+        }
+        if (args.length > 2) {
+            msg.send(sender, "leaderboard-usage");
+            return;
+        }
+        List<TradeStats.PlayerStats> board = TradeStats.leaderboard(store);
+        if (board.isEmpty()) {
+            msg.send(sender, "leaderboard-empty");
+            return;
+        }
+        int pageSize = 10;
+        int pages = (board.size() + pageSize - 1) / pageSize;
+        if (page < 1 || page > pages) {
+            msg.send(sender, "leaderboard-usage");
+            return;
+        }
+        msg.send(sender, "leaderboard-header",
+                "page", String.valueOf(page), "pages", String.valueOf(pages));
+        for (int i = (page - 1) * pageSize; i < Math.min(board.size(), page * pageSize); i++) {
+            TradeStats.PlayerStats stats = board.get(i);
+            msg.send(sender, "leaderboard-line",
+                    "rank", String.valueOf(i + 1),
+                    "player", playerName(stats.player()),
+                    "trades", String.valueOf(stats.trades()),
+                    "earned", Msg.money(stats.earned()));
+        }
+    }
+
+    /** Display name for a trader; falls back to a short id if Bukkit lost the name. */
+    private String playerName(java.util.UUID id) {
+        org.bukkit.OfflinePlayer player = plugin.getServer().getOfflinePlayer(id);
+        return player.getName() != null ? player.getName() : id.toString().substring(0, 8);
     }
 
     private void alert(CommandSender sender, String[] args) {
@@ -566,7 +672,7 @@ public final class MarketCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            for (String sub : List.of("buy", "sell", "sellall", "price", "top", "stats", "history",
+            for (String sub : List.of("buy", "sell", "sellall", "price", "top", "stats", "leaderboard", "history",
                     "alert", "alerts", "pause", "resume", "reload", "setprice", "reset",
                     "debug", "help")) {
                 if (sub.startsWith(args[0].toLowerCase(Locale.ROOT))) {
@@ -594,6 +700,21 @@ public final class MarketCommand implements CommandExecutor, TabCompleter {
                         out.add(online.getName());
                     }
                 }
+            }
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("stats")) {
+            // /market stats <player> — admins complete any online name,
+            // everyone else just their own.
+            if (sender.hasPermission("livemarket.admin")) {
+                for (Player online : plugin.getServer().getOnlinePlayers()) {
+                    if (online.getName().toLowerCase(Locale.ROOT)
+                            .startsWith(args[1].toLowerCase(Locale.ROOT))) {
+                        out.add(online.getName());
+                    }
+                }
+            } else if (sender instanceof Player player
+                    && player.getName().toLowerCase(Locale.ROOT)
+                            .startsWith(args[1].toLowerCase(Locale.ROOT))) {
+                out.add(player.getName());
             }
         } else if (args.length == 3 && args[0].equalsIgnoreCase("history")
                 && sender.hasPermission("livemarket.admin")

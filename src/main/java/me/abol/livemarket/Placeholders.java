@@ -37,6 +37,9 @@ import org.bukkit.OfflinePlayer;
  * %livemarket_earned%         the player's lifetime sell earnings
  * %livemarket_trades_total%   recorded trades, all players
  * %livemarket_volume_total%   units traded today, all items
+ * %livemarket_leader_1_name%  top trader by recorded trades (name)
+ * %livemarket_leader_1_trades% that trader's recorded trades
+ * %livemarket_leader_1_earned% that trader's sell earnings
  * </pre>
  */
 public final class Placeholders extends PlaceholderExpansion {
@@ -92,6 +95,9 @@ public final class Placeholders extends PlaceholderExpansion {
         out.add("%livemarket_earned%");
         out.add("%livemarket_trades_total%");
         out.add("%livemarket_volume_total%");
+        out.add("%livemarket_leader_<n>_name%");
+        out.add("%livemarket_leader_<n>_trades%");
+        out.add("%livemarket_leader_<n>_earned%");
         return out;
     }
 
@@ -151,6 +157,40 @@ public final class Placeholders extends PlaceholderExpansion {
                     }
                     return money(sum);
                 }
+                default:
+                    return null;
+            }
+        }
+
+        if (lower.startsWith("leader_")) {
+            // leader_<n>_name | leader_<n>_trades | leader_<n>_earned
+            String[] parts = lower.split("_");
+            if (parts.length != 3) {
+                return null;
+            }
+            int rank;
+            try {
+                rank = Integer.parseInt(parts[1]);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+            List<TradeStats.PlayerStats> board = TradeStats.leaderboard(store);
+            if (rank < 1 || rank > board.size()) {
+                return null;
+            }
+            TradeStats.PlayerStats leader = board.get(rank - 1);
+            switch (parts[2]) {
+                case "name": {
+                    org.bukkit.OfflinePlayer leaderPlayer =
+                            plugin.getServer().getOfflinePlayer(leader.player());
+                    return leaderPlayer.getName() != null
+                            ? leaderPlayer.getName()
+                            : leader.player().toString().substring(0, 8);
+                }
+                case "trades":
+                    return String.valueOf(leader.trades());
+                case "earned":
+                    return money(leader.earned());
                 default:
                     return null;
             }
