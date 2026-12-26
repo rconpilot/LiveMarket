@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.9.0 — 2026-12-26
+
+Web dashboard — the roadmap's last line, done.
+
+- **Read-only dashboard.** The plugin now serves a web page with every
+  live price (today's change, trend, volume), the biggest movers and
+  the trader leaderboard, refreshing every 15 seconds. It runs on the
+  JDK's built-in HTTP server, so the jar stays self-contained — no
+  new dependency, nothing extra to install.
+- **JSON endpoints.** `/api/market` (all items), `/api/top` (5 biggest
+  movers), `/api/leaderboard` (same ranking and numbers as the
+  command, plus spent/earned/net) and `/api/item/<name>` (one item
+  with its recent price history). Snapshots are built on the main
+  thread, so they always agree with the in-game commands.
+- **Safe by default.** Only `GET` is answered (everything else gets
+  405), no endpoint can trade or change a price, and there are no
+  CORS headers. The dashboard binds to `127.0.0.1:8765` until the
+  owner deliberately sets `dashboard.bind` (e.g. `0.0.0.0`) and
+  forwards the port. `dashboard.enabled: false` turns it off.
+- **`/market dashboard`** (`livemarket.admin`) prints the address;
+  `/market reload` re-applies `dashboard.*`. A taken port or bad bind
+  address logs a clear error and leaves the market running.
+- No storage changes: `data.yml` and MySQL markets from 0.8.0 carry
+  over untouched, existing configs get the dashboard defaults, and
+  the new message keys merge into an existing `messages.yml`.
+
 ## 0.8.0 — 2026-12-19
 
 Player stats & trader leaderboard.

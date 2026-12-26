@@ -22,7 +22,7 @@ All player-facing text is modern [MiniMessage](https://docs.advntr.dev/minimessa
 ## Installation
 
 1. You need a Paper 1.21.x server, Java 21, [Vault](https://www.spigotmc.org/resources/vault.34315/), and any economy plugin that provides a Vault economy (EssentialsX works).
-2. Drop `LiveMarket-0.8.0.jar` into `plugins/` and start the server. If Vault or an economy provider is missing, LiveMarket logs a clear error and disables itself instead of running half-broken.
+2. Drop `LiveMarket-0.9.0.jar` into `plugins/` and start the server. If Vault or an economy provider is missing, LiveMarket logs a clear error and disables itself instead of running half-broken.
 3. Edit `plugins/LiveMarket/config.yml` (items, prices, formula constants) and `messages.yml` (every player-facing string), then run `/market reload`.
 
 ## Commands & permissions
@@ -42,6 +42,7 @@ All player-facing text is modern [MiniMessage](https://docs.advntr.dev/minimessa
 | `/market history <player> [item] [page]` | `livemarket.admin` | Another player's past trades (also works from console) |
 | `/market alert <item> <above\|below> <price>` | `livemarket.use` | Get a chat message when the price crosses your target (fires once, then clears) |
 | `/market alert <item> remove` / `/market alerts` | `livemarket.use` | Remove / list your alerts |
+| `/market dashboard` | `livemarket.admin` | Print the web dashboard address |
 | `/market pause` / `/market resume` | `livemarket.admin` | Stop / allow all trading (prices, browsing and alerts keep working while paused) |
 | `/market reload` | `livemarket.admin` | Reload config and messages |
 | `/market setprice <item> <price>` | `livemarket.admin` | Set an exact price (logged) |
@@ -49,6 +50,24 @@ All player-facing text is modern [MiniMessage](https://docs.advntr.dev/minimessa
 | `/market debug [on\|off]` | `livemarket.admin` | Toggle verbose mechanism logging (see below) |
 
 The GUI mirrors the commands: the shop front groups items by category with live prices and trend arrows; clicking an item opens a detail view with a price-history chart (coloured glass panes) and buy/sell buttons for 1 / 8 / 32 / 64. A clock button in the detail view cycles the chart range — the last 9, 25 or 50 prices — so players can read both the latest moves and the longer trend.
+
+## Web dashboard
+
+LiveMarket serves a read-only web dashboard from inside the plugin — no extra dependency, nothing else to install. It shows every live price with today's change and volume, the biggest movers, and the trader leaderboard, refreshing every 15 seconds.
+
+![The LiveMarket web dashboard](https://github.com/rconpilot/LiveMarket/releases/download/v0.9.0/dashboard.png)
+
+The same data is JSON for your own site or tools:
+
+| Endpoint | Returns |
+| --- | --- |
+| `/` | The dashboard page (one self-contained file, no external assets) |
+| `/api/market` | Every item: price, base, floor, ceiling, day change, trend, volume today |
+| `/api/top` | The 5 biggest movers today |
+| `/api/leaderboard` | Traders ranked like `/market leaderboard`, with spent/earned/net |
+| `/api/item/<name>` | One item (e.g. `/api/item/WHEAT`) plus its recent price history |
+
+It is **read-only by design**: only `GET` is answered, no endpoint can trade or change a price, and there are no CORS headers for other sites to read it through a visitor's browser. By default it binds to `127.0.0.1:8765` — reachable from the server machine only, never the internet by accident. To let players see it, set `dashboard.bind: 0.0.0.0` in `config.yml` and forward the port (anyone who can reach it can read prices and the leaderboard — expose it only if you are happy with that). `dashboard.enabled: false` turns it off; `/market dashboard` (admin) prints the address, and `/market reload` re-applies the settings. Existing servers need no config edit: the defaults apply until you add a `dashboard:` section.
 
 ## The pricing formula (plain English)
 
@@ -99,7 +118,7 @@ Set `settings.debug: true` in `config.yml`, or toggle it live with `/market debu
 [LiveMarket-Debug][TRADE] player=Steve item=WHEAT side=BUY amount=64 result=OK unit=2.0000 total=128.0000 balanceAfter=99872.0000
 ```
 
-Categories: `PRICE` (full formula breakdown), `TRADE` (validation result and Vault totals), `DECAY`, `ALERT`, `GUI`, `STORE`, `CMD`. Every number the engine used is in the line, so any result can be re-derived from the log alone — that is how the plugin's own test suite verifies it. Leave debug off in normal operation.
+Categories: `PRICE` (full formula breakdown), `TRADE` (validation result and Vault totals), `DECAY`, `ALERT`, `GUI`, `STORE`, `CMD`, `DASHBOARD`. Every number the engine used is in the line, so any result can be re-derived from the log alone — that is how the plugin's own test suite verifies it. Leave debug off in normal operation.
 
 ## PlaceholderAPI
 
@@ -136,15 +155,15 @@ Requires JDK 21 and Maven 3.9+:
 mvn package
 ```
 
-The plugin jar lands in `target/LiveMarket-0.8.0.jar`. (The project uses Maven like its sibling plugins MusicBot and ModelFramework.) The MySQL driver is shaded into the jar by the Maven Shade plugin, so the built jar is self-contained.
+The plugin jar lands in `target/LiveMarket-0.9.0.jar`. (The project uses Maven like its sibling plugins MusicBot and ModelFramework.) The MySQL driver is shaded into the jar by the Maven Shade plugin, so the built jar is self-contained.
 
 ## Roadmap
 
-- Per-player price alerts already persist; a web dashboard is a maybe
+- Done: per-player price alerts persist, and the web dashboard shipped in v0.9.0. Ideas welcome via issues.
 
 ## Status
 
-**v0.8.0** — Player stats & trader leaderboard: `/market stats <player>` shows one player's recorded totals (trades, units bought/sold, spent/earned/net, most-traded item, last trade — another player needs `livemarket.admin`), `/market leaderboard [page]` ranks traders by recorded trades, and PlaceholderAPI gained leaderboard placeholders (`leader_<n>_name`, `leader_<n>_trades`, `leader_<n>_earned`) computed by the same code as the command. No storage changes — existing `data.yml` and MySQL markets carry over untouched.
+**v0.9.0** — Web dashboard: a read-only page (live prices, biggest movers, trader leaderboard, 15-second refresh) plus JSON endpoints (`/api/market`, `/api/top`, `/api/leaderboard`, `/api/item/<name>` with price history), served by the JDK's built-in HTTP server so the jar stays self-contained. Binds to `127.0.0.1:8765` by default; `/market dashboard` (admin) prints the address. No storage changes — existing `data.yml` and MySQL markets carry over untouched.
 
 ## License
 
