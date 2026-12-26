@@ -55,6 +55,7 @@ public final class MarketCommand implements CommandExecutor, TabCompleter {
             case "top" -> top(sender);
             case "stats" -> stats(sender, args);
             case "leaderboard" -> leaderboard(sender, args);
+            case "dashboard" -> dashboard(sender);
             case "history" -> history(sender, args);
             case "alert" -> alert(sender, args);
             case "alerts" -> alerts(sender);
@@ -454,6 +455,18 @@ public final class MarketCommand implements CommandExecutor, TabCompleter {
         return player.getName() != null ? player.getName() : id.toString().substring(0, 8);
     }
 
+    /** /market dashboard — where the read-only web dashboard lives (admin). */
+    private void dashboard(CommandSender sender) {
+        admin(sender, () -> {
+            Dashboard dashboard = plugin.dashboard();
+            if (dashboard != null && dashboard.isRunning()) {
+                plugin.msg().send(sender, "dashboard-address", "url", dashboard.url());
+            } else {
+                plugin.msg().send(sender, "dashboard-disabled");
+            }
+        });
+    }
+
     private void alert(CommandSender sender, String[] args) {
         Msg msg = plugin.msg();
         if (!(sender instanceof Player player)) {
@@ -673,7 +686,7 @@ public final class MarketCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             for (String sub : List.of("buy", "sell", "sellall", "price", "top", "stats", "leaderboard", "history",
-                    "alert", "alerts", "pause", "resume", "reload", "setprice", "reset",
+                    "alert", "alerts", "dashboard", "pause", "resume", "reload", "setprice", "reset",
                     "debug", "help")) {
                 if (sub.startsWith(args[0].toLowerCase(Locale.ROOT))) {
                     out.add(sub);

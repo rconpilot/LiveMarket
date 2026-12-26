@@ -29,6 +29,7 @@ public final class LiveMarket extends JavaPlugin {
     private Storage store;
     private MarketManager manager;
     private MarketGui gui;
+    private Dashboard dashboard;
 
     @Override
     public void onEnable() {
@@ -96,12 +97,18 @@ public final class LiveMarket extends JavaPlugin {
             }
         }, 600L, 600L);
 
+        dashboard = new Dashboard(this, engine, store, debug);
+        dashboard.start();
+
         getLogger().info("LiveMarket enabled — " + engine.defs().size()
                 + " items trading, economy: " + economy.getName() + ".");
     }
 
     @Override
     public void onDisable() {
+        if (dashboard != null) {
+            dashboard.stop();
+        }
         if (store != null) {
             store.saveNow();
         }
@@ -167,6 +174,10 @@ public final class LiveMarket extends JavaPlugin {
             manager.setPaused(!getConfig().getBoolean("settings.trading-enabled", true));
         }
         store.markDirty();
+        // Re-apply dashboard.* so bind/port/enabled changes take effect.
+        if (dashboard != null) {
+            dashboard.start();
+        }
     }
 
     /**
@@ -227,5 +238,9 @@ public final class LiveMarket extends JavaPlugin {
 
     public MarketManager manager() {
         return manager;
+    }
+
+    public Dashboard dashboard() {
+        return dashboard;
     }
 }
