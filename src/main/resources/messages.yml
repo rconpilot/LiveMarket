@@ -44,6 +44,8 @@ leaderboard-header: "<gradient:#57e389:#2ea86a><bold>— Top traders —</bold><
 leaderboard-line: "<yellow>#{rank}</yellow> <white>{player}</white> <gray>—</gray> <white>{trades}</white> <gray>trades · earned</gray> <white>{earned}</white>"
 leaderboard-empty: "<gray>No trades yet — the first trader takes the crown.</gray>"
 leaderboard-usage: "<red>✖ Usage: <white>/market leaderboard [page]</white>.</red>"
+dashboard-address: "<green>✔ Web dashboard:</green> <white>{url}</white> <gray>(read-only — prices, movers, leaderboard)</gray>"
+dashboard-disabled: "<red>✖ The web dashboard is not running — check dashboard.enabled / bind / port in config.yml, then /market reload.</red>"
 alert-set: "<green>✔ Alert set:</green> <white>{item}</white> <gray>{condition}</gray> <white>{price}</white><gray>.</gray>"
 alert-removed: "<gray>Alert removed for <white>{item}</white>.</gray>"
 alerts-header: "<gradient:#57e389:#2ea86a><bold>— Your price alerts —</bold></gradient>"
@@ -73,6 +75,7 @@ help:
   - "<yellow>/market history (player) [item] [page]</yellow> <gray>— another player's trades (admin)</gray>"
   - "<click:suggest_command:'/market alert '><yellow>/market alert (item) (above|below) (price)</yellow></click> <gray>— price alerts</gray>"
   - "<click:suggest_command:'/market alerts'><yellow>/market alerts</yellow></click> <gray>— your alerts</gray>"
+  - "<yellow>/market dashboard</yellow> <gray>— web dashboard address (admin)</gray>"
   - "<yellow>/market pause</yellow> <gray>— stop all trading (admin)</gray>"
   - "<yellow>/market resume</yellow> <gray>— allow trading again (admin)</gray>"
 gui:

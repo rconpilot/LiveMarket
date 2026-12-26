@@ -52,6 +52,20 @@ storage:
     # between two separate markets.
     table-prefix: lm_
 
+# Read-only web dashboard: live prices, biggest movers and the trader
+# leaderboard in a browser, plus JSON at /api/market, /api/top,
+# /api/leaderboard and /api/item/<name>. Nothing on it can trade or
+# change prices. It binds to this machine only by default — to let
+# players see it, set bind to 0.0.0.0 (or your server's address) and
+# forward the port; anyone who can reach it can read prices and the
+# leaderboard, so only expose it if you are happy with that.
+# /market dashboard (admin) prints the address; /market reload
+# re-applies these settings.
+dashboard:
+  enabled: true
+  bind: 127.0.0.1
+  port: 8765
+
 # Tradable items. material = Bukkit material name; base/floor/ceiling are
 # prices per single unit in your economy's currency.
 # Optional per-item volatility: an item may also set pressure-k and/or
